@@ -1,416 +1,96 @@
-<h1>YouTube Auto Upload for Mac</h1>
+# YouTube Auto Upload for Mac
 
-<p>Automated YouTube uploads on macOS using a simple, folder-based workflow.</p>
+Drop a finished MP4 or MOV into a Finder folder. Automator starts a worker, YouTube receives a **private** video, and the original moves to a local archive. No watch service to keep running.
 
-<p>This project is designed for creators, editors, and travelers who want to:</p>
-<ul>
-  <li>export a video</li>
-  <li>drop it into a folder</li>
-  <li>walk away</li>
-  <li>and let YouTube upload happen automatically</li>
-</ul>
+**2.0 (1)** · [Release notes in English, French and Spanish](CHANGELOG.md) · [Google authorization](#connect-your-channel) · [Troubleshooting](#if-something-goes-wrong)
 
-<hr />
+## Install
 
-<h2>What this project IS</h2>
-<ul>
-  <li>A macOS folder-based workflow</li>
-  <li>A shell + Python wrapper around <code>tokland/youtube-upload</code></li>
-  <li>Designed for real-world creator workflows (Final Cut Pro, Compressor, travel setups)</li>
-  <li>Fully local, no cloud services involved</li>
-</ul>
+You need macOS, Python 3.10 or later, and a Google Cloud project with the YouTube Data API v3 enabled. The workflow uses a local disk and expects all its folders on the same volume.
 
-<hr />
+1. In [Google Cloud](https://console.cloud.google.com/), configure the consent screen and create an OAuth client of type **Desktop app**. Download its JSON configuration.
+2. In Terminal, run the following commands. The installer uses your existing Python environment if compatible. A new installation creates a virtual environment and installs the dependencies in [requirements.txt](requirements.txt).
 
-<h2>What this project is NOT</h2>
-<ul>
-  <li>❌ Not a GUI application</li>
-  <li>❌ Not a YouTube client replacement</li>
-  <li>❌ Not a fork of <code>tokland/youtube-upload</code></li>
-  <li>❌ Not cross-platform</li>
-</ul>
+```sh
+git clone https://github.com/lokan/YouTube-Auto-Upload-for-Mac.git
+cd YouTube-Auto-Upload-for-Mac
+zsh ./install.command
+```
 
-<hr />
+3. In Finder, open `~/Downloads/YouTube Auto Upload/0 - ADMIN`. Put your downloaded file there as `client_secrets.json`. Keep that folder private. In Terminal you can restrict access with the following command.
 
-<h2>Requirements</h2>
-<ul>
-  <li>macOS</li>
-  <li>Homebrew</li>
-  <li>Python 3 (installed via Homebrew)</li>
-  <li>A Google Cloud project with:
-    <ul>
-      <li>YouTube Data API v3 enabled</li>
-      <li>OAuth <strong>Desktop App</strong></li>
-      <li>Your Google account added as a <strong>test user</strong></li>
-    </ul>
-  </li>
-</ul>
+```sh
+chmod 600 "$HOME/Downloads/YouTube Auto Upload/0 - ADMIN/client_secrets.json"
+```
 
-<hr />
+**Upgrading from the original guide?** Finish any active exports first. Use the same installer. It preserves the credentials, videos and logs, backs up replaced scripts in `0 - ADMIN/BACKUPS`, and keeps the original launcher path. Skip the Automator setup if the folder action is already enabled. Connect once with the new helper. The installer never scans the inbox for uploads.
 
-<h2>Folder structure (this matters)</h2>
+## Connect your channel
 
-<p>This workflow relies on a <strong>fixed folder structure</strong> located in <code>Downloads</code>.</p>
-<p>On your Mac, you will end up with:</p>
+Double-click **Connect.command** inside `0 - ADMIN`, select the Google account and YouTube channel, then allow uploads. The confirmation page appears after the Mac has tested offline access. Double-click **Check.command** whenever you want to test renewal without sending a video.
 
-<pre><code>
-~/Downloads/YouTube Auto Upload/
-├── 0 - ADMIN
-│   ├── auto_upload.sh
-│   ├── client_secrets.json
-│   └── .venv/
-├── 1 - INBOX
-├── 2 - DONE
-├── 3 - FAILED
-└── 4 - LOGS
-</code></pre>
+The [desktop authorization flow](https://developers.google.com/identity/protocols/oauth2/native-app) uses PKCE and a temporary loopback listener. It asks for [youtube.upload](https://developers.google.com/youtube/data/reference/rest/v3/videos/insert#authorization-scopes). Google may require a new grant, especially for external projects in [Testing](https://developers.google.com/identity/protocols/oauth2#expiration). An access check cannot confirm your channel selection, remaining quota or the outcome of an actual upload.
 
-<h3>Folder roles</h3>
-<ul>
-  <li><strong>1 - INBOX</strong> → drop finished videos here</li>
-  <li><strong>2 - DONE</strong> → successful uploads</li>
-  <li><strong>3 - FAILED</strong> → failed uploads</li>
-  <li><strong>4 - LOGS</strong> → upload logs</li>
-  <li><strong>0 - ADMIN</strong> → scripts, Python environment, credentials</li>
-</ul>
+## Set up Automator once
 
-<hr />
+1. Open Automator and create a **Folder Action** for `~/Downloads/YouTube Auto Upload/1 - INBOX`.
+2. Add **Run Shell Script**. Choose `/bin/zsh` and **Pass input as arguments**.
+3. Paste this script and save. Enable only one action for this folder.
 
-<h2>Step-by-step installation</h2>
-
-<h3>1. Install Homebrew (if needed)</h3>
-<pre><code>
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-</code></pre>
-
-<hr />
-
-<h3>2. Install Python</h3>
-<pre><code>
-brew install python
-</code></pre>
-
-<hr />
-
-<h3>3. Create the folder structure</h3>
-<pre><code>
-mkdir -p "$HOME/Downloads/YouTube Auto Upload"/{"0 - ADMIN","1 - INBOX","2 - DONE","3 - FAILED","4 - LOGS"}
-</code></pre>
-<p>This creates all required folders on your Mac.</p>
-
-<hr />
-
-<h3>4. Google Cloud configuration (manual)</h3>
-<ol>
-  <li>Go to <strong>Google Cloud Console</strong></li>
-  <li>Create a new project</li>
-  <li>Enable <strong>YouTube Data API v3</strong></li>
-  <li>Create an <strong>OAuth Client ID</strong>
-    <ul>
-      <li>Application type: <strong>Desktop</strong></li>
-    </ul>
-  </li>
-  <li>Download the file named <code>client_secrets.json</code></li>
-  <li>Add your Google account as a <strong>test user</strong></li>
-</ol>
-
-<p>Place the downloaded file here:</p>
-<pre><code>
-~/Downloads/YouTube Auto Upload/0 - ADMIN/client_secrets.json
-</code></pre>
-
-<p>⚠️ This file is private. Never commit it.</p>
-
-<hr />
-
-<h3>5. Create the Python virtual environment</h3>
-<pre><code>
-cd "$HOME/Downloads/YouTube Auto Upload/0 - ADMIN"
-
-/opt/homebrew/bin/python3 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install git+https://github.com/tokland/youtube-upload.git
-</code></pre>
-
-<p>This creates a local Python environment inside <code>0 - ADMIN/.venv</code>.</p>
-
-<hr />
-
-<h3>6. Create the upload script</h3>
-
-<p>Create the file:</p>
-<pre><code>
-~/Downloads/YouTube Auto Upload/0 - ADMIN/auto_upload.sh
-</code></pre>
-
-<p>Paste the following content:</p>
-
-<pre><code>
-#!/bin/zsh
-set -euo pipefail
-
-ROOT="$HOME/Downloads/YouTube Auto Upload"
-ADMIN="$ROOT/0 - ADMIN"
-DONE="$ROOT/2 - DONE"
-FAILED="$ROOT/3 - FAILED"
-LOGS="$ROOT/4 - LOGS"
-
-FILE="$1"
-BASE="$(basename "$FILE")"
-TITLE="${BASE%.*}"
-LOG="$LOGS/${TITLE}.log"
-
-mkdir -p "$DONE" "$FAILED" "$LOGS"
-
-# Wait until the file size is stable (export finished)
-prev=0
-stable=0
-while [ $stable -lt 3 ]; do
-  size=$(stat -f%z "$FILE" 2>/dev/null || echo 0)
-  if [ "$size" -gt 0 ] && [ "$size" -eq "$prev" ]; then
-    stable=$((stable+1))
-  else
-    stable=0
-  fi
-  prev="$size"
-  sleep 5
-done
-
-source "$ADMIN/.venv/bin/activate"
-
-if python -m youtube_upload \
-  --client-secrets="$ADMIN/client_secrets.json" \
-  --privacy=private \
-  --title="$TITLE" \
-  "$FILE" >> "$LOG" 2>&1
-then
-  mv "$FILE" "$DONE/$BASE"
-else
-  mv "$FILE" "$FAILED/$BASE"
-fi
-</code></pre>
-
-<p>Make it executable:</p>
-<pre><code>
-chmod +x "$HOME/Downloads/YouTube Auto Upload/0 - ADMIN/auto_upload.sh"
-</code></pre>
-
-<hr />
-
-<h3>7. Automator configuration (Folder Action)</h3>
-<ol>
-  <li>Open <strong>Automator</strong></li>
-  <li>Create a <strong>Folder Action</strong></li>
-  <li>Target folder:
-    <pre><code>
-~/Downloads/YouTube Auto Upload/1 - INBOX
-</code></pre>
-  </li>
-  <li>Add action: <strong>Run Shell Script</strong></li>
-  <li>Shell: <code>/bin/zsh</code></li>
-  <li>Pass input: <strong>as arguments</strong></li>
-  <li>Script:
-    <pre><code>
+```zsh
 for f in "$@"; do
   "$HOME/Downloads/YouTube Auto Upload/0 - ADMIN/auto_upload.sh" "$f" &
 done
-</code></pre>
-  </li>
-  <li>Save the workflow</li>
-</ol>
+```
 
-<hr />
+Run these checks in Terminal before a trip. The first uses a temporary text file to verify the Finder event. The second contacts Google to refresh upload access.
 
-<h2>First test</h2>
-<ol>
-  <li>Export a <strong>finished</strong> <code>.mp4</code> file</li>
-  <li>Copy it into:
-    <pre><code>
-~/Downloads/YouTube Auto Upload/1 - INBOX
-</code></pre>
-  </li>
-  <li>On first run:
-    <ul>
-      <li>A browser window opens</li>
-      <li>Authorize YouTube access</li>
-    </ul>
-  </li>
-  <li>Upload starts automatically</li>
-  <li>The file is moved to:
-    <ul>
-      <li><code>2 - DONE</code> on success</li>
-      <li><code>3 - FAILED</code> on error</li>
-    </ul>
-  </li>
-  <li>Logs are written to <code>4 - LOGS</code></li>
-</ol>
+```sh
+cd "$HOME/Downloads/YouTube Auto Upload/0 - ADMIN"
+./auto_upload.sh --probe
+./auto_upload.sh --check
+```
 
-<hr />
+## Day to day
 
-<h2>Notes</h2>
-<ul>
-  <li>OAuth authorization happens <strong>once</strong></li>
-  <li>Partial exports are ignored (file size stability check)</li>
-  <li>No background daemon</li>
-  <li>No launch agents</li>
-  <li>Fully transparent and debuggable</li>
-</ul>
+| Folder | What happens here |
+| --- | --- |
+| `0 - ADMIN` | Scripts, local credentials, environment and upload receipts |
+| `1 - INBOX` | Drop finished files here. A real video triggers a real upload. |
+| `2 - DONE` | YouTube returned an ID, or the same content was already accepted by this installation. |
+| `3 - FAILED` | Check the log and YouTube Studio before retrying. |
+| `4 - LOGS` | `uploads.log` records local events, filenames and returned video IDs. |
 
-<hr />
+Use **finished exports** when possible. The worker checks size and modification time for at least 60 seconds and looks for open writers. It skips hidden files and common partial-export suffixes. A file can still be incomplete if an exporter closes and later reopens it. After six hours of waiting the worker stops and leaves the source in place.
 
-<h2>Credits</h2>
-<p>This project relies on the excellent work from:</p>
-<ul>
-  <li>https://github.com/tokland/youtube-upload</li>
-</ul>
+Files are sent in 8 MiB chunks. Short network interruptions retry within the same process. Closing the lid, quitting the worker or restarting macOS can interrupt a transfer. The app never publishes automatically. Confirm processing and visibility in [YouTube Studio](https://studio.youtube.com/).
 
-<p>This repository only provides a macOS-oriented workflow around it.</p>
+A local content fingerprint prevents repeat uploads under different names. Receipts cover only confirmed v2 transfers, across all channels used by that installation. Keep one channel per installation. A repeated filename with different content gets a numbered archive name. The original implementation used [tokland/youtube-upload](https://github.com/tokland/youtube-upload). Version 2 uses the Google API client directly.
 
-<hr />
+## If something goes wrong
 
-<h2>How it works (and why)</h2>
+- **No action** — check Folder Actions Setup, Downloads access and `--probe`. Add files only after the action is enabled.
+- **Google rejects access** — use **Connect.command**, then **Check.command**. Move a failed file back to the inbox only after confirming that it is absent from Studio.
+- **Upload unconfirmed** — after an interruption, a local pending receipt blocks another attempt. If Studio has the video, keep the local copy. Only if you have verified it is missing, run the following command with the actual file in `3 - FAILED`. This authorizes a fresh upload.
 
-<p>
-This workflow is intentionally simple, transparent, and robust.
-It relies on a few pragmatic design decisions to handle real-world
-video export scenarios (Final Cut Pro, Compressor, long renders, travel setups).
-</p>
+```sh
+cd "$HOME/Downloads/YouTube Auto Upload/0 - ADMIN"
+./auto_upload.sh --retry-uncertain "../3 - FAILED/Example.mp4"
+```
 
-<h3>1. No background daemon, no LaunchAgent</h3>
+- **Installation error** — check Python and the virtual environment. From the repository directory you can repair missing dependencies using the command below.
 
-<p>
-There is no background service running permanently on your Mac.
-The workflow is triggered only when a file is added to the
-<code>1 - INBOX</code> folder via an Automator Folder Action.
-</p>
+```sh
+"$HOME/Downloads/YouTube Auto Upload/0 - ADMIN/.venv/bin/python" -m pip install -r requirements.txt
+zsh ./install.command
+```
 
-<p>
-This makes the system:
-</p>
-<ul>
-  <li>easy to debug</li>
-  <li>easy to disable</li>
-  <li>safe to use while traveling</li>
-  <li>fully visible (no hidden processes)</li>
-</ul>
+## Privacy and diagnostics
 
-<h3>2. Handling partial and temporary export files</h3>
+Google receives the OAuth requests, video, title derived from the filename and upload settings. Credentials stay on disk in your admin folder and are sent only to Google for authorization. Do not share that folder or commit personal exports, local logs or backups. macOS controls notification delivery. Errors are also logged. The launcher supports `--version` and `--history`. Messages follow your Mac’s preferred language, with English, French and Spanish available.
 
-<p>
-Video export tools such as Final Cut Pro or Compressor often create
-temporary or segmented files while exporting.
-Triggering an upload too early would result in:
-</p>
+Run the offline tests on macOS from the repository root. They use isolated folders and simulated Google responses.
 
-<ul>
-  <li>uploading an incomplete file</li>
-  <li>uploading multiple temporary versions</li>
-  <li>failed or corrupted YouTube uploads</li>
-</ul>
-
-<p>
-To avoid this, the script does <strong>not</strong> upload the file immediately.
-Instead, it waits until the file size becomes stable.
-</p>
-
-<p>
-Concretely:
-</p>
-<ul>
-  <li>the file size is checked every few seconds</li>
-  <li>the upload starts only after the size stops changing</li>
-  <li>this guarantees that the export is fully finished</li>
-</ul>
-
-<p>
-This approach is intentionally simple and avoids complex file locking,
-filesystem watchers, or platform-specific APIs.
-</p>
-
-<h3>3. Why a dedicated INBOX folder</h3>
-
-<p>
-The <code>1 - INBOX</code> folder acts as a clear boundary between:
-</p>
-
-<ul>
-  <li>export tools (Final Cut, Compressor, etc.)</li>
-  <li>the upload system</li>
-</ul>
-
-<p>
-Only <strong>finished files</strong> should be placed in this folder.
-Everything inside it is considered eligible for upload.
-</p>
-
-<p>
-This keeps the workflow predictable and avoids guessing user intent.
-</p>
-
-<h3>4. Automatic post-upload file handling</h3>
-
-<p>
-After the upload attempt:
-</p>
-
-<ul>
-  <li>successful uploads are moved to <code>2 - DONE</code></li>
-  <li>failed uploads are moved to <code>3 - FAILED</code></li>
-  <li>detailed logs are written to <code>4 - LOGS</code></li>
-</ul>
-
-<p>
-This makes it easy to:
-</p>
-
-<ul>
-  <li>see what has already been uploaded</li>
-  <li>retry failed uploads manually</li>
-  <li>inspect errors without re-running the script</li>
-</ul>
-
-<h3>5. Isolated Python environment</h3>
-
-<p>
-All Python dependencies are installed inside a local virtual environment
-(<code>.venv</code>) located in <code>0 - ADMIN</code>.
-</p>
-
-<p>
-This ensures:
-</p>
-
-<ul>
-  <li>no dependency conflicts with system Python</li>
-  <li>no global package pollution</li>
-  <li>reproducible behavior across machines</li>
-</ul>
-
-<h3>6. One-time OAuth authentication</h3>
-
-<p>
-The first upload triggers a browser-based OAuth authorization flow.
-Once accepted:
-</p>
-
-<ul>
-  <li>a local credential file is created automatically</li>
-  <li>future uploads happen without user interaction</li>
-</ul>
-
-<p>
-No credentials are sent anywhere except directly to Google.
-</p>
-
-<h3>7. Why this is not a fork</h3>
-
-<p>
-This repository does not modify or fork
-<code>tokland/youtube-upload</code>.
-</p>
-
-<p>
-Instead, it acts as a <strong>workflow wrapper</strong> around it,
-focused on macOS usability, automation, and creator-oriented ergonomics.
-</p>
+```sh
+"$HOME/Downloads/YouTube Auto Upload/0 - ADMIN/.venv/bin/python" -B -m unittest discover -s tests -v
+```

@@ -1,0 +1,19 @@
+.DS_Store
+.venv/
+__pycache__/
+*.py[cod]
+*.json
+*.log
+*.lock
+*.pem
+.env*
+BACKUPS/
+0 - ADMIN/
+1 - INBOX/
+2 - DONE/
+3 - FAILED/
+4 - LOGS/
+*.mov
+*.mp4
+*.MOV
+*.MP4
